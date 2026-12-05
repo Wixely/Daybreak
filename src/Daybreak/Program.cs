@@ -12,7 +12,34 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
+if (args.Contains("--healthcheck", StringComparer.Ordinal))
+{
+    try
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: true)
+            .AddEnvironmentVariables().Build();
+        string listener = configuration["ASPNETCORE_URLS"]
+            ?? (configuration["ASPNETCORE_HTTP_PORTS"] is { Length: > 0 } ports ? "http://127.0.0.1:" + ports.Split(';')[0] : configuration["Urls"])
+            ?? "http://127.0.0.1:8080";
+        int urlIndex = Array.IndexOf(args, "--urls");
+        if (urlIndex >= 0 && urlIndex + 1 < args.Length) listener = args[urlIndex + 1];
+        var endpoint = new UriBuilder(listener.Split(';')[0].Replace("://+:", "://127.0.0.1:").Replace("://*:", "://127.0.0.1:")) { Path = "/health/ready" };
+        if (endpoint.Host is "0.0.0.0" or "::" or "[::]") endpoint.Host = "127.0.0.1";
+        using var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, endpoint.Uri);
+        string? allowedHost = configuration["AllowedHosts"]?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(host => !host.Contains('*'));
+        if (allowedHost is not null) request.Headers.Host = allowedHost;
+        using var response = await probe.SendAsync(request);
+        return response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (HttpRequestException) { return 1; }
+    catch (OperationCanceledException) { return 1; }
+    catch (ArgumentException) { return 1; }
+}
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseWindowsService(options => options.ServiceName = "Daybreak").UseSystemd();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -30,6 +57,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
         options.LoginPath = "/admin/login";
         options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.Redirect(new Uri(context.RedirectUri).PathAndQuery);
+            return Task.CompletedTask;
+        };
         options.Events.OnValidatePrincipal = async context =>
         {
             var validator = context.HttpContext.RequestServices.GetRequiredService<AdminPasswordValidator>();
@@ -101,7 +133,7 @@ app.UseMiddleware<AgentAccessMiddleware>();
 await app.Services.GetRequiredService<MigrationRunner>().MigrateAsync();
 if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
 {
-    return;
+    return 0;
 }
 
 _ = app.Services.GetRequiredService<AdminPasswordValidator>();
@@ -134,6 +166,8 @@ app.MapPost("/auth/logout", async (HttpContext context, IAntiforgery antiforgery
 }).RequireAuthorization();
 
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/ready");
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapAgentApi();
 app.MapMcp("/mcp");
 app.MapStaticAssets();
@@ -141,6 +175,7 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 await app.RunAsync();
+return 0;
 
 static string NormalizeReturnUrl(string? value)
 {

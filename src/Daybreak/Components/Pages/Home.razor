@@ -137,29 +137,35 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _dashboardModule ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./dashboard.js");
-        if (!_dashboardBehaviorStarted)
+        try
         {
-            await _dashboardModule.InvokeVoidAsync("startIdleScroll", 60_000);
-            await _dashboardModule.InvokeVoidAsync("initializeKeepAwake");
-            await _dashboardModule.InvokeVoidAsync("bindFullscreenButton", _fullscreenButton);
-            _dashboardBehaviorStarted = true;
-        }
+            _dashboardModule ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./dashboard.js");
+            if (!_dashboardBehaviorStarted)
+            {
+                await _dashboardModule.InvokeVoidAsync("startIdleScroll", 60_000);
+                await _dashboardModule.InvokeVoidAsync("initializeKeepAwake");
+                await _dashboardModule.InvokeVoidAsync("bindFullscreenButton", _fullscreenButton);
+                _dashboardBehaviorStarted = true;
+            }
 
-        var completedItems = _error is null
-            ? _snapshot?.Items.Where(item => item.State == OccurrenceState.Completed).ToList() ?? []
-            : [];
-        var completedSignature = string.Join('|', completedItems.Select(item => item.Id));
+            var completedItems = _error is null
+                ? _snapshot?.Items.Where(item => item.State == OccurrenceState.Completed).ToList() ?? []
+                : [];
+            var completedSignature = string.Join('|', completedItems.Select(item => item.Id));
 
-        if (completedItems.Count > 0 && completedSignature != _observedCompletedItems)
-        {
-            await _dashboardModule.InvokeVoidAsync("observeCompletedSection", _completedSection);
-            _observedCompletedItems = completedSignature;
+            if (completedItems.Count > 0 && completedSignature != _observedCompletedItems)
+            {
+                await _dashboardModule.InvokeVoidAsync("observeCompletedSection", _completedSection);
+                _observedCompletedItems = completedSignature;
+            }
+            else if (completedItems.Count == 0 && _observedCompletedItems is not null)
+            {
+                await _dashboardModule.InvokeVoidAsync("disconnectCompletedSection");
+                _observedCompletedItems = null;
+            }
         }
-        else if (completedItems.Count == 0 && _observedCompletedItems is not null)
+        catch (JSDisconnectedException)
         {
-            await _dashboardModule.InvokeVoidAsync("disconnectCompletedSection");
-            _observedCompletedItems = null;
         }
     }
 

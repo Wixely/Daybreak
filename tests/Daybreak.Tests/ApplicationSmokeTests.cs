@@ -55,6 +55,21 @@ public sealed partial class ApplicationSmokeTests
     }
 
     [TestMethod]
+    public async Task MissingApplicationTableFailsReadinessWithoutChangingLiveness()
+    {
+        using var client = _factory.CreateClient();
+        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
+        var connections = _factory.Services.GetRequiredService<DatabaseConnectionFactory>();
+        await using (var connection = await connections.OpenAsync())
+        {
+            await connection.ExecuteAsync("DROP TABLE AgentAccessEvents");
+        }
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health/ready")).StatusCode);
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health")).StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
+    }
+
+    [TestMethod]
     public async Task DashboardAndHealthEndpointRenderSuccessfully()
     {
         using var client = _factory.CreateClient();
@@ -81,7 +96,9 @@ public sealed partial class ApplicationSmokeTests
     [TestMethod]
     public async Task DemoDataIncludesAFullBoardAndVariedHistory()
     {
-        using var scope = _factory.Services.CreateScope();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(new DemoTimeProvider())));
+        using var scope = factory.Services.CreateScope();
         var board = scope.ServiceProvider.GetRequiredService<Daybreak.Services.BoardService>();
         var history = scope.ServiceProvider.GetRequiredService<Daybreak.Services.HistoryService>();
 
@@ -177,6 +194,7 @@ public sealed partial class ApplicationSmokeTests
         });
         using var unauthenticated = await client.GetAsync("/admin");
         Assert.AreEqual(HttpStatusCode.Redirect, unauthenticated.StatusCode);
+        Assert.IsFalse(unauthenticated.Headers.Location!.IsAbsoluteUri);
         StringAssert.Contains(unauthenticated.Headers.Location?.OriginalString ?? string.Empty, "/admin/login");
 
         var loginPage = await client.GetStringAsync("/admin/login?returnUrl=%2F%2Fevil.example");
@@ -327,4 +345,9 @@ public sealed partial class ApplicationSmokeTests
 
     [GeneratedRegex("<input[^>]+name=\"__RequestVerificationToken\"[^>]+value=\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex AntiforgeryTokenRegex();
+
+    private sealed class DemoTimeProvider : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
+    }
 }

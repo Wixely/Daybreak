@@ -4,6 +4,8 @@ Daybreak is a self-hosted household dashboard for recurring activities and one-o
 
 > Daybreak is under active development. Build the image from source until the first tagged release is published.
 
+The .NET 11 build uses a vendored appearance and reconnect shell. Appearance follows the computer preference, with dark mode when no preference is available. Its verification passed 67 tests and Linux full-volume restart/upgrade checks, including existing session cookies. See [ADR 0006](docs/decisions/0006-vendored-shell-and-net11.md) for the adoption boundary and remaining checks.
+
 ## Screenshots
 
 [![Daybreak daily dashboard with seeded household activities, deadlines, urgency states, and completed items](docs/images/dashboard.png)](docs/images/dashboard.png)

@@ -17,6 +17,7 @@
 @using Microsoft.JSInterop
 
 <PageTitle>Configure · Daybreak</PageTitle>
+<ApplicationDiagnostics ApplicationAssembly="typeof(Program).Assembly" />
 
 <section class="page-heading admin-heading">
     <div>
@@ -484,6 +485,7 @@ else if (_tab == SettingsTab)
                     <a href="https://github.com/Wixely/Daybreak" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
                 </div>
                 <div><span>Database schema</span><strong>Version @SchemaManifest.CurrentVersion</strong></div>
+                <div><span>Runtime</span><strong>@System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription</strong></div>
                 <div><span>Health endpoint</span><a href="/health" target="_blank">Open health check</a></div>
             </div>
             <div class="form-actions">
@@ -645,13 +647,19 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_tab != SettingsTab)
+        try
         {
-            return;
-        }
+            if (_tab != SettingsTab)
+            {
+                return;
+            }
 
-        _dashboardModule ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./dashboard.js");
-        await _dashboardModule.InvokeVoidAsync("bindKeepAwakeSetting", _keepAwakeToggle);
+            _dashboardModule ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./dashboard.js");
+            await _dashboardModule.InvokeVoidAsync("bindKeepAwakeSetting", _keepAwakeToggle);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     private async Task LoadAsync()

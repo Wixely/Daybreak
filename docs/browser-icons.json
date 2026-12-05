@@ -1,0 +1,29 @@
+{
+    "source":  "src/Daybreak/wwwroot/favicon.svg",
+    "sourceSha256":  "21ecee116b0286e3db80705a8271bea77c27360b7e9ce44101ef15e94ccc70c5",
+    "license":  "MIT",
+    "method":  "Existing SVG rasterized by Chromium at 512 px, then resized with Windows System.Drawing; original SVG retained",
+    "generated":  "2026-12-04",
+    "files":  [
+                  {
+                      "path":  "src/Daybreak/wwwroot/favicon-32.png",
+                      "sha256":  "c421f34b3ff499d982cf0a677042e01d937463543f2bcc897b916ee09343c8ed"
+                  },
+                  {
+                      "path":  "src/Daybreak/wwwroot/favicon.ico",
+                      "sha256":  "dce3b58ef743ece3f5dac64b97d4279fb202935e829fa2192ff9c564c37937ce"
+                  },
+                  {
+                      "path":  "src/Daybreak/wwwroot/apple-touch-icon.png",
+                      "sha256":  "4f3ceddd9ab7afdd7bb78f0db78d8e4d34101f14d7870ae7a28772659eca92f9"
+                  },
+                  {
+                      "path":  "src/Daybreak/wwwroot/icon-192.png",
+                      "sha256":  "7e9d44afa03a0884e89fe959e5344d743c5b2e77238e9292525cfb1af6e51772"
+                  },
+                  {
+                      "path":  "src/Daybreak/wwwroot/icon-512.png",
+                      "sha256":  "6eecab025623ac087376351c904150aef532d026e43d1436a8d815a8125a12c4"
+                  }
+              ]
+}
